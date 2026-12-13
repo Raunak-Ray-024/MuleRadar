@@ -123,20 +123,18 @@ body.guest .staff{display:none}
     <div>
       <div class="radar" aria-hidden="true"><span class="blip" style="left:28%;top:30%"></span><span class="blip" style="left:68%;top:42%;animation-delay:.8s"></span><span class="blip" style="left:52%;top:72%;animation-delay:1.5s"></span></div>
       <h1>MuleRadar</h1>
-      <p>Sign in with your role to score accounts, review mule rings and decide cases.</p>
+      <p>Sign in to score accounts, review mule rings and decide cases.</p>
     </div>
     <div class="gcard">
-      <h2>Sign in</h2><p class="sub">Choose your role, then enter your API key.</p>
-      <div class="roles">
-        <button class="role sel" data-r="admin"><b>Admin</b><span>Approve cases, label accounts, manage users and the model</span></button>
-        <button class="role" data-r="analyst"><b>Analyst</b><span>Score accounts, add transactions, review rings, generate cases</span></button>
-      </div>
+      <h2>Sign in</h2><p class="sub">Use your username and password.</p>
       <div class="mode"><button class="sel" data-m="demo">Demo data</button><button data-m="live">Live server</button></div>
       <div id="liveBox" style="display:none"><label for="base">API address</label><input id="base" value="http://127.0.0.1:8000"></div>
-      <label for="key">API key</label><input id="key" type="password" autocomplete="off" placeholder="Paste your X-API-Key">
-      <p class="sub" id="gateHint" style="font-size:.9rem;margin:.6rem 0 1rem">Demo mode needs no key. Leave it empty, or type admin or analyst.</p>
+      <label for="uname">Username</label><input id="uname" autocomplete="username">
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+      <details style="margin-top:.8rem"><summary style="cursor:pointer;font-weight:700">Use an API key instead</summary><label for="key">API key</label><input id="key" type="password" autocomplete="off" placeholder="Paste your X-API-Key"></details>
+      <p class="sub" id="gateHint" style="font-size:.9rem;margin:.6rem 0 1rem">Demo: type admin or analyst as the username, with any password.</p>
       <button class="btn" id="goBtn" style="width:100%">Sign in</button>
-      <button class="btn ghost" id="guestBtn" style="width:100%;margin-top:.7rem">Continue as an individual (no key needed)</button>
+      <button class="btn ghost" id="guestBtn" style="width:100%;margin-top:.7rem">Continue as an individual (no account needed)</button>
     </div>
   </div>
   <svg class="waves" viewBox="0 0 1440 130" preserveAspectRatio="none"><path fill="rgba(255,255,255,.4)" d="M-120 60C100 10 260 110 480 60S860 10 1080 60 1380 110 1560 60V130H-120Z"/><path fill="var(--bg)" d="M-120 85C120 40 300 120 520 85S900 45 1120 85 1400 120 1560 85V130H-120Z"/></svg>
@@ -194,7 +192,11 @@ body.guest .staff{display:none}
 <!-- DASHBOARD -->
 <section class="page" id="p-dash"><div class="head"><div><h2>Dashboard</h2><p>System status, queue and recent activity.</p></div></div>
   <div class="wrap"><div class="grid3" id="dashCards"></div>
-  <div class="card" style="margin-top:1.2rem"><h3>Recent audit log</h3><div class="scroll" id="dashAudit"><p class="msg">Sign in as admin to see the audit log.</p></div></div></div></section>
+  <div class="card" style="margin-top:1.2rem"><h3>Recent audit log</h3><div class="scroll" id="dashAudit"><p class="msg">Sign in as admin to see the audit log.</p></div></div>
+  <div class="card" style="margin-top:1.2rem;max-width:520px"><h3>Set or change my password</h3><p class="sub" style="font-size:.9rem">At least 8 characters. If you signed in with an API key and have no password yet, leave "current password" empty.</p>
+    <label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password">
+    <label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password">
+    <p style="margin-top:1rem"><button class="btn" id="pwBtn">Save password</button></p></div></div></section>
 
 <!-- SCAN -->
 <section class="page" id="p-scan"><div class="head"><div><h2>Scan</h2><p>Score an account or submit a new transaction.</p></div></div>
@@ -269,6 +271,7 @@ function demo(path,method,body){
   if(path==='/public/report')return{saved:true,status:'PENDING'};
   if(path==='/public/analyze-message'){const t=body.text.toLowerCase(),R=[[/\botp\b|\bcvv\b|\bpin\b/,'Asks for an OTP, PIN or CVV. Banks and UPI apps never ask for these.'],[/urgent|immediately|blocked|suspend/,'Creates urgency or threatens to block your account.'],[/\bkyc\b|aadhaar|\bpan\b/,'Asks you to update KYC or share ID details through a message or link.'],[/https?:\/\/|bit\.ly|tinyurl/,'Contains a link. Do not open links in unexpected messages.'],[/refund|cashback|lottery|reward|prize|you have won/,'Promises money, a refund, a reward or a prize.'],[/part.?time|work from home|like and earn/,'Offers easy money for simple online tasks.']],f=R.filter(x=>x[0].test(t)).map(x=>x[1]);
     return{verdict:f.length>1?'SCAM':f.length?'SUSPICIOUS':'LIKELY_SAFE',scam_type:f.length?'Possible scam pattern':'No known scam pattern',explanation:'',red_flags:f,what_to_do:['Do not click links, call numbers in the message, or reply to it.','Never share an OTP, UPI PIN, card number or CVV.','If you already paid or shared details, call 1930 and report at cybercrime.gov.in.']}}
+  if(path.startsWith('/auth/'))return{ok:true,changed:true};
   if(path==='/')return{status:'ok',transactions_in_db:D.tx};
   if(path.startsWith('/score/')){const a=decodeURIComponent(path.slice(7));let h=0;for(const c of a)h=(h*31+c.charCodeAt(0))%1000;const s=h/1000*0.9;return{account:a,score:+s.toFixed(4),is_suspicious:s>=.31,threshold:.312,transactions_seen:20+h%300}}
   if(path==='/transactions'){D.tx++;return{saved:true,sender:demo('/score/'+body.sender),receiver:demo('/score/'+body.receiver)}}
@@ -289,6 +292,7 @@ async function api(path,method='GET',body){
   if(!S.live){await new Promise(r=>setTimeout(r,350));return demo(path,method,body)}
   const r=await fetch(S.base+path,{method,headers:{'X-API-Key':S.key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));
+  if(r.status===401&&S.role&&S.role!=='guest'&&!path.startsWith('/auth/login')){sweep(lock);throw Error('Session expired. Please sign in again.')}
   if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:r.statusText);
   return j;
 }
@@ -306,24 +310,25 @@ function sweep(fn,p){if(busy||p===cur)return;busy=true;
   setTimeout(()=>busy=false,1400)}
 $$('#links a').forEach(a=>a.onclick=()=>go(a.dataset.p));
 $('#themeSw').onclick=e=>{e.target.classList.toggle('on');document.documentElement.dataset.theme=e.target.classList.contains('on')?'deep':'light'};
-let pick='admin';
-$$('.role').forEach(b=>b.onclick=()=>{pick=b.dataset.r;$$('.role').forEach(x=>x.classList.toggle('sel',x===b))});
 $$('.mode button').forEach(b=>b.onclick=()=>{S.live=b.dataset.m==='live';$$('.mode button').forEach(x=>x.classList.toggle('sel',x===b));$('#liveBox').style.display=S.live?'block':'none';
-  $('#gateHint').textContent=S.live?'Use the key printed by make_user.py or shown in the Create user card.':'Demo mode needs no key. Leave it empty, or type admin or analyst.'});
-function lock(){try{sessionStorage.removeItem('mr');sessionStorage.removeItem('mrp')}catch(_){}S.role=null;S.key='';$('#key').value='';try{sessionStorage.removeItem('mr');sessionStorage.removeItem('mrKey')}catch(_){}document.body.classList.remove('guest');document.body.classList.add('locked')}
-$('#loginBtn').onclick=()=>sweep(lock);
-$('#key').onkeydown=e=>{if(e.key==='Enter')$('#goBtn').click()};
-$('#goBtn').onclick=async()=>{S.key=$('#key').value.trim();S.base=$('#base').value.replace(/\/$/,'');
-  if(!S.key&&S.live)return toast('Enter your API key.',1);
-  if(!S.live)S.key=S.key||pick;
-  try{if(!S.live){S.role=D.keys[S.key]||(S.key==='admin'?'admin':'analyst')}else{
-      try{await api('/jobs');S.role='admin'}catch(e){if(/ijazat|403|Forbidden/i.test(e.message))S.role='analyst';else throw e}}
-    if(S.role!==pick){const got=S.role;S.role=null;return toast(`This key belongs to an ${got}, not an ${pick}. Choose the matching role.`,1)}
-    $('#modeTag').textContent=S.live?'Live':'Demo';$('#loginBtn').textContent='Sign out ('+S.role+')';
-    try{sessionStorage.setItem('mr',JSON.stringify({live:S.live,key:S.key,base:S.base,role:S.role,pick}))}catch(_){}
+  $('#gateHint').textContent=S.live?'No password yet? Open "Use an API key instead", sign in once, then set a password on the Dashboard.':'Demo: type admin or analyst as the username, with any password.'});
+function lock(){try{sessionStorage.removeItem('mr');sessionStorage.removeItem('mrp');sessionStorage.removeItem('mrKey')}catch(_){}S.role=null;S.key='';S.user='';S.via='';$('#key').value='';$('#pw').value='';document.body.classList.remove('guest');document.body.classList.add('locked')}
+function signOut(){if(S.live&&S.via==='pw')api('/auth/logout','POST').catch(()=>{});sweep(lock)}
+$('#loginBtn').onclick=signOut;
+$('#uname').onkeydown=$('#pw').onkeydown=$('#key').onkeydown=e=>{if(e.key==='Enter')$('#goBtn').click()};
+$('#goBtn').onclick=async()=>{S.base=$('#base').value.replace(/\/$/,'');
+  const u=$('#uname').value.trim(),pw=$('#pw').value,k=$('#key').value.trim();
+  if(S.live&&!k&&!(u&&pw))return toast('Enter your username and password.',1);
+  try{
+    if(!S.live){S.key=k||'demo';S.role=D.keys[k]||((u||k)==='analyst'?'analyst':'admin');S.user=u||S.role;S.via='key'}
+    else if(!k){S.key='';S.role=null;const r=await api('/auth/login','POST',{username:u,password:pw});S.key=r.token;S.role=r.role;S.user=r.username;S.via='pw'}
+    else{S.key=k;S.user='';S.via='key';try{await api('/jobs');S.role='admin'}catch(e){if(/ijazat|403|Forbidden/i.test(e.message))S.role='analyst';else throw e}}
+    $('#modeTag').textContent=S.live?'Live':'Demo';$('#loginBtn').textContent='Sign out ('+(S.user||S.role)+')';
+    try{sessionStorage.setItem('mr',JSON.stringify({live:S.live,key:S.key,base:S.base,role:S.role,user:S.user,via:S.via}))}catch(_){}
+    $('#pw').value='';
     sweep(()=>{document.body.classList.remove('locked','guest');show('home')});toast('Signed in as '+S.role);
-    const h=await api('/');$('#s1').textContent=Number(h.transactions_in_db).toLocaleString();
-  }catch(e){S.role=null;toast(e.message==='Failed to fetch'?'Cannot reach the API. Is it running, and is CORS enabled?':e.message,1)}};
+    api('/').then(h=>$('#s1').textContent=Number(h.transactions_in_db).toLocaleString()).catch(()=>{});
+  }catch(e){S.role=null;S.key='';toast(e.message==='Failed to fetch'?'Cannot reach the API. Is it running, and is CORS enabled?':e.message,1)}};
 
 /* ---------- pages ---------- */
 function gauge(r){const pct=Math.min(r.score,1)*100,t=Math.min(r.threshold,1)*100;
@@ -373,6 +378,8 @@ $('#retrainBtn').onclick=e=>run(e.target,async()=>{await api('/retrain','POST');
 $('#refRingBtn').onclick=e=>run(e.target,async()=>{await api('/rings/refresh?rebuild_features='+$('#rebuild').checked,'POST');toast('Ring refresh started.');jobs()});
 $('#audBtn').onclick=e=>run(e.target,async()=>{$('#audit').innerHTML=auditTable(await api('/audit?limit=50'))});
 
+$('#pwBtn').onclick=e=>run(e.target,async()=>{const n=$('#pwNew').value;if(n.length<8)return toast('New password must be at least 8 characters.',1);
+  await api('/auth/change-password','POST',{current_password:$('#pwCur').value,new_password:n});$('#pwCur').value=$('#pwNew').value='';toast('Password saved. Use it the next time you sign in.')});
 /* individual features */
 const RISK={HIGH:'bad',MEDIUM:'',LOW:'ok'},VERD={SCAM:['bad','Likely a scam'],SUSPICIOUS:['','Suspicious'],LIKELY_SAFE:['ok','No clear scam signs found'],PROMOTIONAL:['','Looks promotional, not fraud']};
 const ul=a=>a&&a.length?`<ul class="pt">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
@@ -393,7 +400,7 @@ $('#msgBtn').onclick=e=>run(e.target,async()=>{const t=$('#msgTxt').value.trim()
 (()=>{const h=$('#hero');for(let i=0;i<14;i++){const b=document.createElement('span');b.className='bub';const s=8+Math.random()*22;b.style.cssText=`left:${Math.random()*100}%;width:${s}px;height:${s}px;animation-duration:${9+Math.random()*10}s;animation-delay:${-Math.random()*12}s`;h.append(b)}})();
 $('#s1').textContent='184,230';
 if(location.pathname==='/app')$('#base').value=location.origin;
-try{const m=JSON.parse(sessionStorage.getItem('mr')||'null');if(m&&m.role){Object.assign(S,m);if(m.pick)pick=m.pick;document.body.classList.remove('locked');document.body.classList.toggle('guest',S.role==='guest');$('#modeTag').textContent=S.live?'Live':'Demo';$('#loginBtn').textContent='Sign out ('+S.role+')';
+try{const m=JSON.parse(sessionStorage.getItem('mr')||'null');if(m&&m.role){Object.assign(S,m);document.body.classList.remove('locked');document.body.classList.toggle('guest',S.role==='guest');$('#modeTag').textContent=S.live?'Live':'Demo';$('#loginBtn').textContent='Sign out ('+(S.user||S.role)+')';
   const pg=sessionStorage.getItem('mrp');if(pg)show(pg);api('/').then(h=>$('#s1').textContent=Number(h.transactions_in_db).toLocaleString()).catch(()=>{})}}catch(_){}
 try{const k=JSON.parse(sessionStorage.getItem('mrKey')||'null');if(k&&S.role==='admin')showKey(k)}catch(_){}
 </script>
